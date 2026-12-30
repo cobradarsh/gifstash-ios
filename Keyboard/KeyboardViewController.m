@@ -1,7 +1,12 @@
 // The GIF Stash keyboard: the saved clips, inside any chat. Tapping one puts its GIF on the clipboard, ready to paste
 // into the message box (a keyboard cannot insert a picture itself; every GIF keyboard on iOS works this way).
+//
+// An app can spare its user that Paste when it carries a small library that listens: before copying, the keyboard writes
+// the tapped clip down (the file "pick" in the library) and posts com.cobradarsh.gifstash.pick. An app that answers with
+// com.cobradarsh.gifstash.picked pastes the GIF by itself; with ...copied it says that it only got as far as the clipboard.
 #import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
+#include <notify.h>
 #import "GSCommon.h"
 #import "GSLoopView.h"
 #import "GSStore.h"
@@ -239,6 +244,12 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     _toast.clipsToBounds = YES;
     _toast.alpha = 0;
     [_board addSubview:_toast];
+
+    __weak typeof(self) weakSelf = self;
+    int token = 0;
+    notify_register_dispatch("com.cobradarsh.gifstash.copied", &token, dispatch_get_main_queue(), ^(int t) {
+        [weakSelf showToast:@"Copied. Tap the message box, then Paste." lasting:4];
+    });
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -354,8 +365,44 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     [collectionView deselectItemAtIndexPath:indexPath animated:NO];
     if (indexPath.item >= (NSInteger)_items.count) return;
     GSItem *item = _items[indexPath.item];
-    NSURL *gif = [GSStore.shared gifURLForID:item.itemID];
     [[UIImpactFeedbackGenerator new] impactOccurred];
+    __weak typeof(self) weakSelf = self;
+    [self askAppToTake:item done:^(BOOL taken) {
+        GSKeyLog(@"asked", @{@"taken": @(taken), @"id": item.itemID});
+        if (taken) [weakSelf showToast:@"Into the message…" lasting:1.2];
+        else [weakSelf copyItem:item];
+    }];
+}
+
+/// Has the app in front paste the clip by itself, if it can (see the top of this file). Hears within 0.3 seconds.
+- (void)askAppToTake:(GSItem *)item done:(void (^)(BOOL taken))done {
+    // Not "pick.json": files with that ending are the notes of clips.
+    NSURL *file = [GSStore.shared.rootURL URLByAppendingPathComponent:@"pick"];
+    NSData *pick = [NSJSONSerialization dataWithJSONObject:@{@"id": item.itemID, @"at": @(NSDate.date.timeIntervalSince1970)} options:0 error:NULL];
+    if (![pick writeToURL:file atomically:YES]) {
+        done(NO);
+        return;
+    }
+    __block BOOL over = NO;
+    int token = 0;
+    notify_register_dispatch("com.cobradarsh.gifstash.picked", &token, dispatch_get_main_queue(), ^(int t) {
+        if (over) return;
+        over = YES;
+        notify_cancel(t);
+        done(YES);
+    });
+    notify_post("com.cobradarsh.gifstash.pick");
+    const int registered = token;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (over) return;
+        over = YES;
+        notify_cancel(registered);
+        done(NO);
+    });
+}
+
+- (void)copyItem:(GSItem *)item {
+    NSURL *gif = [GSStore.shared gifURLForID:item.itemID];
     [self showToast:@"Copying…" lasting:10];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         // Mapped, so that a large GIF is not read into the keyboard's small memory allowance.
