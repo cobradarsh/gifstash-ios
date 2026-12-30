@@ -11,7 +11,7 @@ any chat. Built for an iPhone 14 Pro Max on iOS 16.5 and installed with TrollSto
   Search by account, the post's words, or a name you gave the clip. Star favourites.
 - **Send**: tap a clip for Share GIF / Copy GIF / Share as Video, or hold it for the same menu. A clip can also be
   dragged out of the app.
-- **Keyboard**: the saved clips inside any chat. Switch on GIF Stash under Settings › GIF Stash › Keyboards and
+- **Keyboard**: the saved clips inside any chat, on black. Switch on GIF Stash under Settings › GIF Stash › Keyboards and
   allow Full Access (that is what lets a keyboard read the shared library and write to the clipboard; it has no
   letter keys and makes no network calls). Tap a clip, tap the message box, Paste. "Keyboard plays clips" in the
   app's menu turns the moving previews into stills.
@@ -38,9 +38,31 @@ Stash's icon as the active SnowBoard theme draws it, and the picker takes its ac
 - Test hooks: with the file `diag` in that folder, numbered lines in `cmd.txt` (`field`, `state`, `tap`, `pick 0`,
   `shot <name>`, ...; see `Tweak/GifStashKeyDebug.m`) are run by the app in front, which logs to its own `tmp`.
 
+## On an iPhone without a jailbreak (1.2.0 and later)
+
+Signed with somebody else's certificate, the copy has that certificate's app group instead of its own. `GSSignedGroup()`
+asks the system what the copy is signed with; the library then lies in the folder `GifStash` of that group (which every
+app of the certificate shares, hence a name of its own), and the settings' names begin with `gifstash.`. An app signed for
+the same group can put clips there: VidGrab inside a sideloaded X does (`<id>.gif`, `.mp4`, `.jpg`, and the `.json` last,
+then the Darwin notification `com.cobradarsh.gifstash.changed`).
+
+About keyboards, seen on iOS 27.0:
+
+- A keyboard gets the height it asks for only when its content is tied to its view by constraints.
+- The strip above a third-party keyboard and the globe row below it are drawn by the app one types in
+  (`UIKBInputBackdropView`), which also cuts the keyboard's picture off at its edges and asks it nothing: they keep iOS's
+  colour, whatever the keyboard does.
+- A keyboard can insert text and nothing else (`insertText:` is all its interface has), so a GIF has to go through the
+  clipboard and the user's tap on Paste.
+- With two clips playing the keyboard uses about 12 MB; iOS leaves it about 165 MB more.
+
+`tools/iphone18.py` drives the app over USB (it needs the Dev-signed copy for the test hooks).
+
 ## How a post is read
 
 The public feed that X's own embed widget uses (`cdn.syndication.twimg.com/tweet-result`): no account, no keys.
+**Closed since at least 30 December 2026**: it answers every request that is not the widget's own with 403, so saving from a
+link and from the share sheet does not work until another way is found; the app says so. VidGrab's way does not need it.
 Posts that X only shows to signed-in accounts (age-restricted, private) cannot be read this way; the app says so.
 `…/video/2` in a link picks that one clip of a post; otherwise every GIF and video of the post is saved.
 
@@ -81,4 +103,5 @@ quality). A further step saves a real post end to end; it needs the network and 
 
 Off unless `Library/Caches/gs-diag` exists in the app's data container when the app starts
 (`tools/phone.sh enable`). Then `gifstash://_diag/<command>` writes its answer to `Library/Caches/gs-diag.log`:
-`state`, `import?url=`, `gifcheck?id=`, `open?id=`, `dismiss`, `copy?id=`, `delete?id=`, `snapshot?name=`.
+`state`, `import?url=`, `gifcheck?id=`, `open?id=`, `dismiss`, `copy?id=`, `delete?id=`, `kb?do=on|off` (the keyboard's own
+notes), `field?do=look|off` (a text box that takes pictures), `search`, `snapshot?name=`.
