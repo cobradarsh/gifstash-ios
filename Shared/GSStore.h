@@ -40,6 +40,7 @@ extern NSString *const GSStoreChangedNotification;     // in this process, on th
 
 @property (nonatomic, readonly) NSURL *rootURL;
 @property (nonatomic, readonly) BOOL usesGroup;         // NO when the shared container could not be reached
+@property (nonatomic, readonly) NSURL *notesURL;        // where the keyboard's test notes go
 
 /// Newest first. Reads the folder.
 - (NSArray<GSItem *> *)allItems;
@@ -55,6 +56,7 @@ extern NSString *const GSStoreChangedNotification;     // in this process, on th
 /// Settings both the app and the extension read.
 @property (nonatomic) NSInteger preset;
 @property (nonatomic) BOOL keyboardAnimates;            // the keyboard plays its clips (default) or shows stills
+@property (nonatomic, nullable) NSDate *keyboardUsed;   // when the keyboard was last open with Full Access (it says so itself)
 - (void)announceChange;
 @end
 

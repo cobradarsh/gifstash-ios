@@ -49,6 +49,14 @@ static UIViewController *GSDiagTop(void) {
     return controller;
 }
 
+/// Is the GIF Stash keyboard among the ones switched on in Settings? (iOS tells only once a keyboard has been up.)
+static BOOL GSDiagKeyboardAdded(void) {
+    for (UITextInputMode *mode in UITextInputMode.activeInputModes) {
+        if ([mode.description containsString:@"com.cobradarsh.gifstash.keyboard"]) return YES;
+    }
+    return NO;
+}
+
 /// Opens the GIF the way any other app would, and says what is in it.
 static NSDictionary *GSDiagReadGIF(NSURL *url) {
     CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
@@ -92,6 +100,8 @@ void GSDiagHandle(NSURL *url) {
         for (GSItem *item in store.allItems) [items addObject:GSDiagItem(item)];
         UIScreen *screen = UIScreen.mainScreen;
         GSDiagLog(@"state", @{@"root": store.rootURL.path ?: @"", @"usesGroup": @(store.usesGroup), @"count": @(items.count),
+                              @"group": GSSignedGroup() ?: @"none", @"keyboardUsed": store.keyboardUsed.description ?: @"never",
+                              @"keyboardAdded": @(GSDiagKeyboardAdded()),
                               @"items": items, @"shown": @(library.shownItems.count), @"preset": @(store.preset),
                               @"bytes": @(store.totalBytes), @"importing": @(library.isImporting),
                               @"top": NSStringFromClass(GSDiagTop().class),
@@ -130,6 +140,23 @@ void GSDiagHandle(NSURL *url) {
         GSItem *item = [store itemWithID:query[@"id"] ?: @""];
         if (item) [store deleteItem:item];
         GSDiagLog(@"delete", @{@"found": @(item != nil), @"id": query[@"id"] ?: @""});
+    } else if ([command isEqualToString:@"kb"]) {
+        // The keyboard's own notes (what it shows, the memory it uses): kb?do=on, kb?do=off, or what it has written.
+        NSURL *marker = [store.notesURL URLByAppendingPathComponent:@"kb-diag"], *notes = [store.notesURL URLByAppendingPathComponent:@"kb-diag.log"];
+        NSString *lines = [NSString stringWithContentsOfURL:notes encoding:NSUTF8StringEncoding error:NULL] ?: @"";
+        if ([query[@"do"] isEqualToString:@"on"]) [NSData.data writeToURL:marker atomically:NO];
+        if ([query[@"do"] isEqualToString:@"off"]) {
+            [NSFileManager.defaultManager removeItemAtURL:marker error:NULL];
+            [NSFileManager.defaultManager removeItemAtURL:notes error:NULL];
+        }
+        GSDiagLog(@"kb", @{@"on": @([NSFileManager.defaultManager fileExistsAtPath:marker.path]), @"lines": [lines componentsSeparatedByString:@"\n"]});
+    } else if ([command isEqualToString:@"search"]) {
+        // Puts the cursor into the search box, for trying keyboards.
+        UISearchController *search = library.navigationItem.searchController;
+        search.active = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            GSDiagLog(@"search", @{@"focused": @([search.searchBar.searchTextField becomeFirstResponder])});
+        });
     } else if ([command isEqualToString:@"snapshot"]) {
         UIWindow *window = GSAppDelegate.shared.window;
         UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:window.bounds];

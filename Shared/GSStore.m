@@ -87,6 +87,7 @@ static NSString *GSText(id value) {
     NSURL *_rootURL;
     BOOL _usesGroup;
     NSUserDefaults *_defaults;
+    NSString *_keys;            // stands in front of every setting's name
 }
 
 + (instancetype)shared {
@@ -119,18 +120,25 @@ static BOOL GSCanWrite(NSURL *folder) {
     NSFileManager *files = NSFileManager.defaultManager;
     _usesGroup = NO;
     _defaults = nil;
+    _keys = @"";
     if (gRootOverride) {
         _rootURL = gRootOverride;
         [files createDirectoryAtURL:_rootURL withIntermediateDirectories:YES attributes:nil error:NULL];
         _defaults = NSUserDefaults.standardUserDefaults;
         return;
     }
-    NSURL *group = [files containerURLForSecurityApplicationGroupIdentifier:GSAppGroup];
-    NSURL *shared = [group URLByAppendingPathComponent:@"Stash" isDirectory:YES];
+    // Under a shared certificate the group belongs to every app signed with it, so the library gets a folder with a name
+    // of its own there, and the settings get names of their own. VidGrab inside a sideloaded X puts its clips into the
+    // same folder: neither name may change.
+    NSString *group = GSSignedGroup();
+    const BOOL own = [group isEqualToString:GSAppGroup];
+    NSURL *container = group ? [files containerURLForSecurityApplicationGroupIdentifier:group] : nil;
+    NSURL *shared = [container URLByAppendingPathComponent:own ? @"Stash" : @"GifStash" isDirectory:YES];
     if (shared && GSCanWrite(shared)) {
         _rootURL = shared;
         _usesGroup = YES;
-        _defaults = [[NSUserDefaults alloc] initWithSuiteName:GSAppGroup];
+        _keys = own ? @"" : @"gifstash.";
+        _defaults = [[NSUserDefaults alloc] initWithSuiteName:group];
         return;
     }
     // Without the shared container the app still works on its own; the share extension then cannot hand over.
@@ -142,6 +150,8 @@ static BOOL GSCanWrite(NSURL *folder) {
 
 - (NSURL *)rootURL { return _rootURL; }
 - (BOOL)usesGroup { return _usesGroup; }
+- (NSURL *)notesURL { return _keys.length ? _rootURL : _rootURL.URLByDeletingLastPathComponent; }
+- (NSString *)key:(NSString *)name { return [_keys stringByAppendingString:name]; }
 
 - (NSURL *)fileForID:(NSString *)itemID extension:(NSString *)extension {
     return [_rootURL URLByAppendingPathComponent:[NSString stringWithFormat:@"%@.%@", itemID, extension]];
@@ -203,22 +213,31 @@ static BOOL GSCanWrite(NSURL *folder) {
 }
 
 - (NSInteger)preset {
-    id stored = [_defaults objectForKey:@"preset"];
+    id stored = [_defaults objectForKey:[self key:@"preset"]];
     NSInteger value = stored ? [stored integerValue] : 1;
     return MAX(0, MIN(2, value));
 }
 
 - (void)setPreset:(NSInteger)preset {
-    [_defaults setInteger:MAX(0, MIN(2, preset)) forKey:@"preset"];
+    [_defaults setInteger:MAX(0, MIN(2, preset)) forKey:[self key:@"preset"]];
 }
 
 - (BOOL)keyboardAnimates {
-    id stored = [_defaults objectForKey:@"keyboardAnimates"];
+    id stored = [_defaults objectForKey:[self key:@"keyboardAnimates"]];
     return stored ? [stored boolValue] : YES;
 }
 
 - (void)setKeyboardAnimates:(BOOL)animates {
-    [_defaults setBool:animates forKey:@"keyboardAnimates"];
+    [_defaults setBool:animates forKey:[self key:@"keyboardAnimates"]];
+}
+
+- (NSDate *)keyboardUsed {
+    id stored = [_defaults objectForKey:[self key:@"keyboardUsed"]];
+    return [stored isKindOfClass:NSDate.class] ? stored : nil;
+}
+
+- (void)setKeyboardUsed:(NSDate *)date {
+    [_defaults setObject:date forKey:[self key:@"keyboardUsed"]];
 }
 
 - (void)announceChange {

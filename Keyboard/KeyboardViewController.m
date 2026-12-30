@@ -8,7 +8,12 @@
 
 static NSString *const kTile = @"tile";
 static const CGFloat kBarHeight = 44;
-static const CGFloat kKeyboardHeight = 312;
+
+/// A little more than two rows of clips, so that it is plain that the list scrolls; more on the tall phones.
+static CGFloat GSKeyboardHeight(void) {
+    const CGSize screen = UIScreen.mainScreen.bounds.size;
+    return MAX(screen.width, screen.height) >= 926 ? 346 : 312;
+}
 
 static UIColor *GSKeyTint(void) {
     return [UIColor colorWithRed:1.00 green:0.33 blue:0.55 alpha:1.0];
@@ -34,7 +39,7 @@ static UIImage *GSSmallPoster(NSURL *url, CGFloat pixels) {
 
 /// With the file `kb-diag` in the shared container, the keyboard notes what it has and how much memory it uses.
 static void GSKeyLog(NSString *event, NSDictionary *info) {
-    NSURL *folder = GSStore.shared.rootURL.URLByDeletingLastPathComponent;
+    NSURL *folder = GSStore.shared.notesURL;
     if (!GSStore.shared.usesGroup || ![NSFileManager.defaultManager fileExistsAtPath:[folder URLByAppendingPathComponent:@"kb-diag"].path]) return;
     NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:info ?: @{}];
     entry[@"t"] = @(NSDate.date.timeIntervalSince1970);
@@ -139,6 +144,7 @@ static void GSKeyLog(NSString *event, NSDictionary *info) {
     UICollectionView *_collection;
     UISegmentedControl *_filter;
     UIButton *_next;
+    UILabel *_name;
     UIButton *_erase;
     UILabel *_message;
     UILabel *_toast;
@@ -165,6 +171,12 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     _next = GSKeyButton(@"globe", @"Next keyboard");
     [_next addTarget:self action:@selector(handleInputModeListFromView:withEvent:) forControlEvents:UIControlEventAllTouchEvents];
     [self.view addSubview:_next];
+
+    _name = [UILabel new];
+    _name.text = @"GIF Stash";
+    _name.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    _name.textColor = UIColor.secondaryLabelColor;
+    [self.view addSubview:_name];
 
     _filter = [[UISegmentedControl alloc] initWithItems:@[@"All", @"Favourites"]];
     _filter.selectedSegmentIndex = [NSUserDefaults.standardUserDefaults integerForKey:@"filter"] == 1 ? 1 : 0;
@@ -211,7 +223,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     if (!_height) {
-        _height = [self.view.heightAnchor constraintEqualToConstant:kKeyboardHeight];
+        _height = [self.view.heightAnchor constraintEqualToConstant:GSKeyboardHeight()];
         _height.priority = 999;
         _height.active = YES;
     }
@@ -220,8 +232,10 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    if (self.hasFullAccess && GSStore.shared.usesGroup) GSStore.shared.keyboardUsed = NSDate.date;   // the app's menu shows it
     GSKeyLog(@"appear", @{@"fullAccess": @(self.hasFullAccess), @"usesGroup": @(GSStore.shared.usesGroup),
-                          @"clips": @(_items.count), @"animates": @(_animates)});
+                          @"clips": @(_items.count), @"animates": @(_animates), @"globeNeeded": @(self.needsInputModeSwitchKey),
+                          @"size": NSStringFromCGSize(self.view.bounds.size)});
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         GSKeyLog(@"settled", @{@"visible": @(self->_collection.visibleCells.count)});
     });
@@ -235,9 +249,14 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     const CGRect bounds = self.view.bounds;
+    // On phones without a Home button iOS keeps a globe key of its own below every keyboard: no second one then.
+    const BOOL globe = self.needsInputModeSwitchKey;
+    _next.hidden = !globe;
+    _name.hidden = globe;
     _next.frame = CGRectMake(4, 0, 48, kBarHeight);
+    _name.frame = CGRectMake(14, 0, 90, kBarHeight);
     _erase.frame = CGRectMake(bounds.size.width - 52, 0, 48, kBarHeight);
-    const CGFloat filterWidth = MIN(240, bounds.size.width - 120);
+    const CGFloat filterWidth = MIN(200, bounds.size.width - 200);
     _filter.frame = CGRectMake(round((bounds.size.width - filterWidth) / 2), 7, filterWidth, 30);
     _collection.frame = CGRectMake(0, kBarHeight, bounds.size.width, MAX(0, bounds.size.height - kBarHeight));
     _message.frame = CGRectInset(_collection.frame, 28, 8);
@@ -251,7 +270,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     NSString *message = nil;
     NSArray<GSItem *> *items = @[];
     if (!self.hasFullAccess || !store.usesGroup) {
-        message = @"Allow Full Access to see your GIFs here.\n\nSettings › GIF Stash › Keyboards › Allow Full Access. "
+        message = @"Allow Full Access to see your GIFs here.\n\nSettings › General › Keyboard › Keyboards › GIF Stash. "
                   @"The keyboard needs it to read your library and to put a GIF on the clipboard.";
     } else {
         _animates = store.keyboardAnimates;
@@ -263,7 +282,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
         items = shown;
         if (shown.count == 0) {
             message = favorites ? @"No favourites yet.\nStar a clip in GIF Stash and it shows up here."
-                                : @"No GIFs saved yet.\nIn X, hold a GIF, tap “Share via…” and choose GIF Stash.";
+                                : @"No GIFs saved yet.\nIn X, hold VidGrab's arrow on a video or GIF and choose Save to GIF Stash.";
         }
     }
     _items = items;
@@ -326,7 +345,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (bytes) {
                 [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeSuccess];
-                [self showToast:@"Copied. Tap the message box, then Paste." lasting:3.2];
+                [self showToast:@"Copied. Tap the message box, then Paste." lasting:4];
             } else {
                 [self showToast:@"That GIF's file is missing." lasting:2.5];
             }

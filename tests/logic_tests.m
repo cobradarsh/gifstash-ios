@@ -424,6 +424,28 @@ static void TestStore(NSURL *folder) {
     store.preset = 2;
     CHECK(store.preset == 2, @"preset");
     store.preset = 1;
+    store.keyboardUsed = nil;
+    CHECK(store.keyboardUsed == nil, @"keyboard not used yet");
+    store.keyboardUsed = [NSDate dateWithTimeIntervalSince1970:1000];
+    CHECK(store.keyboardUsed.timeIntervalSince1970 == 1000, @"keyboard used");
+    store.keyboardUsed = nil;
+
+    // What VidGrab writes (VGDeliver.m, VGSendToStash), put into the library's folder by SpringBoard on a jailbroken phone
+    // and by PostShot inside a sideloaded X: no label, no text, the app's name as the author.
+    NSString *clip = @"vg-0123456789abcdef";
+    NSData *note = [NSJSONSerialization dataWithJSONObject:@{
+        @"id": clip, @"kind": @"gif", @"sourceURL": @"https://video.twimg.com/tweet_video/x.mp4", @"author": @"X", @"width": @480,
+        @"height": @270, @"frames": @48, @"gifDuration": @3.0, @"videoDuration": @3.0, @"gifBytes": @6, @"videoBytes": @100,
+        @"preset": @1, @"trimmed": @NO, @"favorite": @NO, @"savedAt": @2000000.0} options:0 error:NULL];
+    [note writeToURL:[store.rootURL URLByAppendingPathComponent:[clip stringByAppendingString:@".json"]] atomically:YES];
+    CHECK(store.allItems.count == 2, @"a note without its GIF is not listed");
+    [[@"GIF89a" dataUsingEncoding:NSUTF8StringEncoding] writeToURL:[store gifURLForID:clip] atomically:YES];
+    GSItem *grabbed = store.allItems.firstObject;
+    CHECK(store.allItems.count == 3 && [grabbed.itemID isEqualToString:clip], @"VidGrab's clip comes first: %@", grabbed.itemID);
+    CHECK([grabbed.kind isEqualToString:@"gif"] && grabbed.frames == 48 && !grabbed.label && !grabbed.tweetID, @"VidGrab's clip is read");
+    grabbed.favorite = YES;
+    [store saveItem:grabbed];
+    CHECK([store itemWithID:clip].favorite && [[store itemWithID:clip].sourceURL hasSuffix:@"x.mp4"], @"VidGrab's clip can be starred");
     CHECK([GSByteString(1400000) isEqualToString:@"1.4 MB"] && [GSByteString(820000) isEqualToString:@"820 KB"], @"byte strings");
 }
 

@@ -10,7 +10,8 @@
 
 static NSString *const kCell = @"clip";
 static NSString *const kHowTo =
-    @"In X, hold a GIF or video, choose “Share via…” and pick GIF Stash. The clip is saved without leaving X.\n\n"
+    @"With VidGrab in X: hold the download arrow on a GIF or video and choose Save to GIF Stash.\n\n"
+    @"Without it: hold the GIF, choose “Share via…” and pick GIF Stash. The clip is saved without leaving X.\n\n"
     @"If GIF Stash is not in the row of apps, scroll that row to the end, tap More and switch it on.\n\n"
     @"Or copy a post's link and tap + here.";
 
@@ -127,6 +128,10 @@ static NSString *const kHowTo =
     __weak typeof(self) weakSelf = self;
     UIAction *keyboard = [UIAction actionWithTitle:@"Set up the GIF keyboard" image:[UIImage systemImageNamed:@"keyboard"]
                                         identifier:nil handler:^(UIAction *action) { [weakSelf showKeyboardSetup]; }];
+    if (store.keyboardUsed) {
+        keyboard.subtitle = [@"Ready, last used " stringByAppendingString:
+            [NSDateFormatter localizedStringFromDate:store.keyboardUsed dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle]];
+    }
     UIAction *plays = [UIAction actionWithTitle:@"Keyboard plays clips" image:nil identifier:nil handler:^(UIAction *action) {
         GSStore.shared.keyboardAnimates = !GSStore.shared.keyboardAnimates;
     }];
@@ -148,7 +153,8 @@ static NSString *const kHowTo =
 }
 
 - (void)showKeyboardSetup {
-    NSString *steps = @"1. Tap Open Settings, then Keyboards.\n2. Switch on GIF Stash, then Allow Full Access.\n"
+    NSString *steps = @"1. Settings › General › Keyboard › Keyboards › Add New Keyboard… › GIF Stash (under Third-Party Keyboards).\n"
+                      @"2. In that list tap GIF Stash and switch on Allow Full Access.\n"
                       @"3. In any chat, hold the globe key and choose GIF Stash.\n4. Tap a GIF, tap the message box, tap Paste.\n\n"
                       @"Full Access is what lets the keyboard read your library and put a GIF on the clipboard. "
                       @"It has no letter keys and does not use the network.";
@@ -292,7 +298,7 @@ static NSString *const kHowTo =
     if (empty) {
         if (_allItems.count == 0) {
             _emptyTitle.text = @"No GIFs yet";
-            _emptyText.text = @"In X, hold a GIF or video, tap “Share via…” and choose GIF Stash.\nOr copy a post's link and save it here.";
+            _emptyText.text = @"In X, hold VidGrab's arrow on a GIF or video and choose Save to GIF Stash.\nOr copy a post's link and save it here.";
             _emptyButton.hidden = NO;
         } else {
             _emptyTitle.text = _favoritesOnly && !query.length ? @"No favourites yet" : @"Nothing found";
