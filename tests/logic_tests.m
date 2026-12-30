@@ -443,9 +443,16 @@ static void TestStore(NSURL *folder) {
     GSItem *grabbed = store.allItems.firstObject;
     CHECK(store.allItems.count == 3 && [grabbed.itemID isEqualToString:clip], @"VidGrab's clip comes first: %@", grabbed.itemID);
     CHECK([grabbed.kind isEqualToString:@"gif"] && grabbed.frames == 48 && !grabbed.label && !grabbed.tweetID, @"VidGrab's clip is read");
+    CHECK(grabbed.postURL == nil, @"a clip that only knows its video has no post to open");
     grabbed.favorite = YES;
     [store saveItem:grabbed];
     CHECK([store itemWithID:clip].favorite && [[store itemWithID:clip].sourceURL hasSuffix:@"x.mp4"], @"VidGrab's clip can be starred");
+    GSItem *fromFile = [GSItem itemWithDictionary:@{@"id": @"vg-1", @"kind": @"video", @"sourceURL": @"file:///var/mobile/Containers/a.mp4"}];
+    CHECK([fromFile.kind isEqualToString:@"gif"] && !fromFile.sourceURL && !fromFile.postURL, @"X plays its GIFs from a file: %@", fromFile.kind);
+    GSItem *stream = [GSItem itemWithDictionary:@{@"id": @"vg-2", @"kind": @"video", @"sourceURL": @"https://video.twimg.com/a/pl/b.m3u8"}];
+    CHECK([stream.kind isEqualToString:@"video"] && !stream.postURL, @"a stream stays a video");
+    GSItem *post = [GSItem itemWithDictionary:@{@"id": @"20-1", @"tweetID": @"20", @"sourceURL": @"https://x.com/i/status/20"}];
+    CHECK([post.postURL.absoluteString isEqualToString:@"https://x.com/i/status/20"], @"a post can be opened: %@", post.postURL);
     CHECK([GSByteString(1400000) isEqualToString:@"1.4 MB"] && [GSByteString(820000) isEqualToString:@"820 KB"], @"byte strings");
 }
 

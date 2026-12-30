@@ -148,6 +148,7 @@ static void GSKeyLog(NSString *event, NSDictionary *info) {
     UIButton *_erase;
     UILabel *_message;
     UILabel *_toast;
+    UIView *_board;             // everything below lies on this
     NSArray<GSItem *> *_items;
     BOOL _animates;
     NSLayoutConstraint *_height;
@@ -163,29 +164,47 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     return button;
 }
 
+- (void)loadView {
+    UIInputView *view = [[UIInputView alloc] initWithFrame:CGRectMake(0, 0, 390, GSKeyboardHeight()) inputViewStyle:UIInputViewStyleKeyboard];
+    self.inputView = view;
+    if (self.viewIfLoaded != view) self.view = view;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     [GSLoopView useQuietAudio];
     _items = @[];
 
+    // iOS follows the height a keyboard asks for only when its content is tied to it by constraints. (Without them iOS 27
+    // gave 245 points instead of 346.)
+    _board = [UIView new];
+    _board.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_board];
+    [NSLayoutConstraint activateConstraints:@[
+        [_board.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_board.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_board.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_board.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
+
     _next = GSKeyButton(@"globe", @"Next keyboard");
     [_next addTarget:self action:@selector(handleInputModeListFromView:withEvent:) forControlEvents:UIControlEventAllTouchEvents];
-    [self.view addSubview:_next];
+    [_board addSubview:_next];
 
     _name = [UILabel new];
     _name.text = @"GIF Stash";
     _name.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     _name.textColor = UIColor.secondaryLabelColor;
-    [self.view addSubview:_name];
+    [_board addSubview:_name];
 
     _filter = [[UISegmentedControl alloc] initWithItems:@[@"All", @"Favourites"]];
     _filter.selectedSegmentIndex = [NSUserDefaults.standardUserDefaults integerForKey:@"filter"] == 1 ? 1 : 0;
     [_filter addTarget:self action:@selector(filterChanged) forControlEvents:UIControlEventValueChanged];
-    [self.view addSubview:_filter];
+    [_board addSubview:_filter];
 
     _erase = GSKeyButton(@"delete.left", @"Delete");
     [_erase addTarget:self action:@selector(eraseTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:_erase];
+    [_board addSubview:_erase];
 
     UICollectionViewFlowLayout *layout = [UICollectionViewFlowLayout new];
     layout.minimumInteritemSpacing = 6;
@@ -197,7 +216,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     _collection.dataSource = self;
     _collection.delegate = self;
     [_collection registerClass:GSKeyTile.class forCellWithReuseIdentifier:kTile];
-    [self.view addSubview:_collection];
+    [_board addSubview:_collection];
 
     _message = [UILabel new];
     _message.font = [UIFont systemFontOfSize:15];
@@ -205,7 +224,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     _message.textAlignment = NSTextAlignmentCenter;
     _message.numberOfLines = 0;
     _message.hidden = YES;
-    [self.view addSubview:_message];
+    [_board addSubview:_message];
 
     _toast = [UILabel new];
     _toast.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
@@ -217,7 +236,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     _toast.layer.cornerCurve = kCACornerCurveContinuous;
     _toast.clipsToBounds = YES;
     _toast.alpha = 0;
-    [self.view addSubview:_toast];
+    [_board addSubview:_toast];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -248,7 +267,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    const CGRect bounds = self.view.bounds;
+    const CGRect bounds = _board.bounds;
     // On phones without a Home button iOS keeps a globe key of its own below every keyboard: no second one then.
     const BOOL globe = self.needsInputModeSwitchKey;
     _next.hidden = !globe;
@@ -270,7 +289,7 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     NSString *message = nil;
     NSArray<GSItem *> *items = @[];
     if (!self.hasFullAccess || !store.usesGroup) {
-        message = @"Allow Full Access to see your GIFs here.\n\nSettings › General › Keyboard › Keyboards › GIF Stash. "
+        message = @"Allow Full Access to see your GIFs here.\n\nIn Settings find GIF Stash, then Keyboards › Allow Full Access. "
                   @"The keyboard needs it to read your library and to put a GIF on the clipboard.";
     } else {
         _animates = store.keyboardAnimates;

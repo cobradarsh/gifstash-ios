@@ -68,7 +68,19 @@ static NSString *GSText(id value) {
     item.trimmed = [d[@"trimmed"] boolValue];
     item.favorite = [d[@"favorite"] boolValue];
     item.savedAt = [NSDate dateWithTimeIntervalSince1970:[d[@"savedAt"] doubleValue]];
+    if ([item.sourceURL hasPrefix:@"file:"]) {
+        // From VidGrab in X. X plays its GIFs from a file on the phone and streams its videos, so this was a GIF; where the
+        // file lay is of no use to anybody.
+        item.kind = @"gif";
+        item.sourceURL = nil;
+    }
     return item;
+}
+
+- (NSURL *)postURL {
+    if (self.tweetID) return [NSURL URLWithString:[@"https://x.com/i/status/" stringByAppendingString:self.tweetID]];
+    NSURL *source = self.sourceURL ? [NSURL URLWithString:self.sourceURL] : nil;
+    return [@[@"x.com", @"twitter.com", @"mobile.twitter.com"] containsObject:source.host.lowercaseString ?: @""] ? source : nil;
 }
 
 - (double)aspect {

@@ -154,7 +154,7 @@ static UIButton *GSSmallButton(NSString *title, NSString *symbol) {
         if (strongSelf) [GSActions rename:item from:strongSelf done:^{ [weakSelf refresh]; }];
     }];
     NSMutableArray<UIMenuElement *> *children = [NSMutableArray arrayWithObjects:remake, name, nil];
-    if (item.tweetID || item.sourceURL) {
+    if (item.postURL) {
         [children addObject:[UIAction actionWithTitle:@"Open Post" image:[UIImage systemImageNamed:@"arrow.up.right.square"]
                                            identifier:nil handler:^(UIAction *action) { [GSActions openPost:item]; }]];
     }

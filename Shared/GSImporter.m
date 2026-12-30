@@ -131,6 +131,10 @@ static NSString *GSHash(NSString *text) {
             *error = GSMakeError(GSErrorRestricted, @"X does not show this post without an account. It may be deleted, private or age-restricted.");
             return nil;
         }
+        if (response.statusCode == 403) {
+            *error = GSMakeError(GSErrorNetwork, @"X does not let other apps read its posts by link at the moment. In X itself, hold VidGrab's arrow on the GIF and choose Save to GIF Stash.");
+            return nil;
+        }
         if (response.statusCode >= 400) {
             *error = GSMakeError(GSErrorNetwork, [NSString stringWithFormat:@"X answered with error %ld. Try again in a moment.", (long)response.statusCode]);
             return nil;

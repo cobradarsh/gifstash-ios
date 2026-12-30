@@ -49,12 +49,10 @@ static UIViewController *GSDiagTop(void) {
     return controller;
 }
 
-/// Is the GIF Stash keyboard among the ones switched on in Settings? (iOS tells only once a keyboard has been up.)
+/// Is the GIF Stash keyboard among the ones switched on in Settings?
 static BOOL GSDiagKeyboardAdded(void) {
-    for (UITextInputMode *mode in UITextInputMode.activeInputModes) {
-        if ([mode.description containsString:@"com.cobradarsh.gifstash.keyboard"]) return YES;
-    }
-    return NO;
+    NSArray *added = [NSUserDefaults.standardUserDefaults arrayForKey:@"AppleKeyboards"];
+    return [added containsObject:@"com.cobradarsh.gifstash.keyboard"];
 }
 
 /// Opens the GIF the way any other app would, and says what is in it.
@@ -150,6 +148,34 @@ void GSDiagHandle(NSURL *url) {
             [NSFileManager.defaultManager removeItemAtURL:notes error:NULL];
         }
         GSDiagLog(@"kb", @{@"on": @([NSFileManager.defaultManager fileExistsAtPath:marker.path]), @"lines": [lines componentsSeparatedByString:@"\n"]});
+    } else if ([command isEqualToString:@"field"]) {
+        // A text box that takes pictures, as a chat's does, for trying keyboards and Paste by hand. field?do=look says what is
+        // in it and what kind of thing is on the clipboard (asking that does not read it); field?do=off takes it away.
+        static UITextView *field;
+        UIWindow *window = GSAppDelegate.shared.window;
+        if (!query[@"do"]) {
+            [field removeFromSuperview];
+            field = [[UITextView alloc] initWithFrame:CGRectMake(20, 130, window.bounds.size.width - 40, 260)];
+            field.backgroundColor = [UIColor colorWithWhite:0.14 alpha:1];
+            field.textColor = UIColor.whiteColor;
+            field.font = [UIFont systemFontOfSize:17];
+            field.layer.cornerRadius = 14;
+            field.allowsEditingTextAttributes = YES;
+            [window addSubview:field];
+            [field becomeFirstResponder];
+        }
+        __block NSUInteger pictures = 0;
+        NSAttributedString *held = field.attributedText;
+        [held enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, held.length) options:0
+                      usingBlock:^(id value, NSRange range, BOOL *stop) { if (value) pictures++; }];
+        UIPasteboard *board = UIPasteboard.generalPasteboard;
+        GSDiagLog(@"field", @{@"focused": @(field.isFirstResponder), @"characters": @(held.length), @"pictures": @(pictures),
+                              @"clipboard": board.pasteboardTypes ?: @[], @"clipboardImages": @(board.hasImages)});
+        if ([query[@"do"] isEqualToString:@"off"]) {
+            [field resignFirstResponder];
+            [field removeFromSuperview];
+            field = nil;
+        }
     } else if ([command isEqualToString:@"search"]) {
         // Puts the cursor into the search box, for trying keyboards.
         UISearchController *search = library.navigationItem.searchController;

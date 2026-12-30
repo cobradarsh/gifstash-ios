@@ -27,6 +27,8 @@ extern NSString *const GSStoreChangedNotification;     // in this process, on th
 
 - (NSDictionary *)dictionary;
 + (nullable instancetype)itemWithDictionary:(NSDictionary *)dictionary;
+/// The post on X the clip came from; nil for a clip that only knows the address of its video.
+@property (nonatomic, readonly, nullable) NSURL *postURL;
 /// Height over width, for laying out a tile.
 @property (nonatomic, readonly) double aspect;
 /// What a search looks through.

@@ -153,8 +153,7 @@ static NSString *const kHowTo =
 }
 
 - (void)showKeyboardSetup {
-    NSString *steps = @"1. Settings › General › Keyboard › Keyboards › Add New Keyboard… › GIF Stash (under Third-Party Keyboards).\n"
-                      @"2. In that list tap GIF Stash and switch on Allow Full Access.\n"
+    NSString *steps = @"1. Tap Open Settings, then Keyboards.\n2. Switch on GIF Stash, then Allow Full Access.\n"
                       @"3. In any chat, hold the globe key and choose GIF Stash.\n4. Tap a GIF, tap the message box, tap Paste.\n\n"
                       @"Full Access is what lets the keyboard read your library and put a GIF on the clipboard. "
                       @"It has no letter keys and does not use the network.";

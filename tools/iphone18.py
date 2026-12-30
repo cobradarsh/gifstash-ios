@@ -4,6 +4,7 @@ tap, hold, swipe, open, restart, openurl, infront, sleep; that project lies next
     hooks on | off              test hooks of the app (App/GSDiag.m); needs the Dev-signed copy (get-task-allow). "off" also
                                 removes their log and pictures
     diag <command?query> [s]    run one, e.g. diag state, diag import?url=...  and print its answer (waits up to s seconds)
+    shot <name>                 picture of the screen whatever is in front (screen: only while the app is)
     note <text>                 print a line
 
     python tools/iphone18.py <steps file> [folder for the pictures]
@@ -60,6 +61,9 @@ class Stash(base.Phone):
                 continue
             if what == "note":
                 print("==", rest, flush=True)
+            elif what == "shot":
+                print(">", line, flush=True)
+                await self.picture(rest)
             elif what == "hooks":
                 print(">", line, flush=True)
                 if rest == "on":

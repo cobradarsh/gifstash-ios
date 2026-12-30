@@ -1,7 +1,6 @@
 #import "GSActions.h"
 #import "GSAppDelegate.h"
 #import "GSCommon.h"
-#import "GSTweet.h"
 
 @implementation GSActions
 
@@ -60,8 +59,7 @@
 }
 
 + (void)openPost:(GSItem *)item {
-    NSURL *url = item.tweetID ? [GSTweet pageURLForID:item.tweetID] : (item.sourceURL ? [NSURL URLWithString:item.sourceURL] : nil);
-    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    if (item.postURL) [UIApplication.sharedApplication openURL:item.postURL options:@{} completionHandler:nil];
 }
 
 + (void)toggleFavorite:(GSItem *)item {
@@ -118,7 +116,7 @@
     UIAction *name = [UIAction actionWithTitle:@"Name…" image:[UIImage systemImageNamed:@"pencil"] identifier:nil
                                        handler:^(UIAction *action) { [GSActions rename:item from:weakController done:changed]; }];
     NSMutableArray<UIMenuElement *> *more = [NSMutableArray arrayWithObjects:favorite, name, nil];
-    if (item.tweetID || item.sourceURL) {
+    if (item.postURL) {
         [more addObject:[UIAction actionWithTitle:@"Open Post" image:[UIImage systemImageNamed:@"arrow.up.right.square"] identifier:nil
                                           handler:^(UIAction *action) { [GSActions openPost:item]; }]];
     }
