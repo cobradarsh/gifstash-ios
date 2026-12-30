@@ -7,11 +7,24 @@ on:
     paths-ignore:
       - Tweak/**
       - .github/workflows/tweak.yml
+      - tools/**
       - README.md
 
+# A newer push replaces a run that still waits for a machine.
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
 jobs:
+  # The same on two kinds of machine: GitHub runs out of one or the other for hours at times. Take whichever is done first.
+  # The IPA is uploaded before the tests run, so that it can be fetched early; it only counts once they have passed.
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -19,13 +32,6 @@ jobs:
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Logic tests
-        run: bash tests/run.sh
-
-      - name: A real post, end to end (needs the network; does not fail the build)
-        continue-on-error: true
-        run: build-tests/logic_tests --live
 
       - name: Build
         run: bash build.sh
@@ -47,13 +53,20 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GifStash
+          name: GifStash-${{ matrix.runner }}
           path: build/GifStash.ipa
           if-no-files-found: error
+
+      - name: Logic tests
+        run: bash tests/run.sh
+
+      - name: A real post, end to end (needs the network; does not fail the build)
+        continue-on-error: true
+        run: build-tests/logic_tests --live
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-gifs
+          name: test-gifs-${{ matrix.runner }}
           path: build-tests/out
           if-no-files-found: ignore
