@@ -174,10 +174,12 @@ static UIButton *GSKeyButton(NSString *symbol, NSString *label) {
     [super viewDidLoad];
     [GSLoopView useQuietAudio];
     _items = @[];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;     // light keys and words, whatever the phone is set to
 
     // iOS follows the height a keyboard asks for only when its content is tied to it by constraints. (Without them iOS 27
     // gave 245 points instead of 346.)
     _board = [UIView new];
+    _board.backgroundColor = UIColor.blackColor;                    // the pixels of an OLED screen are off there
     _board.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_board];
     [NSLayoutConstraint activateConstraints:@[
