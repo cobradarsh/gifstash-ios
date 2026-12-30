@@ -50,8 +50,8 @@ About keyboards, seen on iOS 27.0:
 
 - A keyboard gets the height it asks for only when its content is tied to its view by constraints.
 - The strip above a third-party keyboard and the globe row below it are drawn by the app one types in
-  (`UIKBInputBackdropView`), which also cuts the keyboard's picture off at its edges and asks it nothing: they keep iOS's
-  colour, whatever the keyboard does.
+  (`UIKBInputBackdropView`), which also cuts the keyboard's picture off at its edges. They keep iOS's colour: painting beyond
+  the edges and answering YES to `_usesCustomBackground` in the keyboard changed nothing.
 - A keyboard can insert text and nothing else (`insertText:` is all its interface has), so a GIF has to go through the
   clipboard and the user's tap on Paste.
 - With two clips playing the keyboard uses about 12 MB; iOS leaves it about 165 MB more.
@@ -61,8 +61,9 @@ About keyboards, seen on iOS 27.0:
 ## How a post is read
 
 The public feed that X's own embed widget uses (`cdn.syndication.twimg.com/tweet-result`): no account, no keys.
-**Closed since at least 30 December 2026**: it answers every request that is not the widget's own with 403, so saving from a
-link and from the share sheet does not work until another way is found; the app says so. VidGrab's way does not need it.
+**Refused since at least 30 December 2026**: it answers these requests with 403 (tried from two networks), while X's widget
+sends something more now, hidden on purpose. So saving from a link and from the share sheet does not work until another way
+is found; the app says so. VidGrab's way does not need it.
 Posts that X only shows to signed-in accounts (age-restricted, private) cannot be read this way; the app says so.
 `…/video/2` in a link picks that one clip of a post; otherwise every GIF and video of the post is saved.
 
